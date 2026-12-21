@@ -1,0 +1,8 @@
+{
+  "name": "km-suplementos",
+  "private": true,
+  "type": "module",
+  "engines": { "node": "22.x" },
+  "scripts": { "test": "node --test pruebas/api.test.mjs" },
+  "dependencies": { "@vercel/blob": "^3.0.0" }
+}

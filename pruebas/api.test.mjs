@@ -1,0 +1,26 @@
+import './registro.mjs'; import test from 'node:test'; import assert from 'node:assert/strict';
+process.env.ACTIVACION_SHA256 = (await import('../api/_lib/sesion.js')).huella('ABCD-1234');
+const S = await import('../api/sesion.js'), D = await import('../api/datos.js'), F = await import('../api/foto.js');
+const U = 'https://km.test', P = (r, b, ck, o = U) => new Request(U + r, { method: 'POST', headers: { host: 'km.test', ...(o ? { origin: o } : {}), ...(ck ? { cookie: ck } : {}) }, body: b instanceof Uint8Array ? b : JSON.stringify(b) });
+const ck = r => r.headers.get('set-cookie').split(';')[0], doc = { id: 'venom', nombre: 'Venom', precio: 300 };
+test('clave, sesión y guardado', async () => {
+  assert.deepEqual(await (await S.GET(new Request(U + '/api/sesion'))).json(), { creado: false, dentro: false });
+  assert.equal((await S.POST(P('/api/sesion', { accion: 'crear', codigo: 'NO', clave: 'larga-larga-1' }))).status, 401);
+  assert.equal((await S.POST(P('/api/sesion', { accion: 'crear', codigo: 'ABCD-1234', clave: 'corta' }))).status, 400);
+  let r = await S.POST(P('/api/sesion', { accion: 'crear', codigo: 'abcd-1234', clave: 'larga-larga-1' })); assert.equal(r.status, 200); const c = ck(r); assert.match(r.headers.get('set-cookie'), /HttpOnly; Secure; SameSite=Strict/);
+  assert.equal((await S.POST(P('/api/sesion', { accion: 'crear', codigo: 'ABCD-1234', clave: 'otra-otra-12' }))).status, 409);
+  assert.equal((await D.POST(P('/api/datos', { col: 'productos', doc }))).status, 401);
+  assert.equal((await D.POST(P('/api/datos', { col: 'productos', doc }, c, 'https://malo.test'))).status, 403);
+  assert.equal((await D.POST(P('/api/datos', { col: 'productos', doc }, c.slice(0, -2) + 'zz'))).status, 401);
+  assert.equal((await D.POST(P('/api/datos', { col: 'productos', doc }, c))).status, 200);
+  await Promise.all([1, 2, 3].map(i => D.POST(P('/api/datos', { col: 'productos', doc: { ...doc, id: 'p' + i } }, c)))).then(L => L.forEach(x => assert.equal(x.status, 200)));
+  assert.deepEqual(Object.keys((await (await D.GET(new Request(U + '/api/datos'))).json()).productos).sort(), ['p1', 'p2', 'p3', 'venom']);
+  for (const m of [{ ...doc, id: '../x' }, { ...doc, precio: -1 }, { ...doc, img: 'https://x/y.png' }, { ...doc, c: 'red;x' }, { id: 'a' }]) assert.equal((await D.POST(P('/api/datos', { col: 'productos', doc: m }, c))).status, 400);
+  assert.equal((await D.POST(P('/api/datos', { col: 'acceso', doc }, c))).status, 400);
+  r = await F.POST(P('/api/foto', new TextEncoder().encode('<svg onload=1>'), c)); assert.equal(r.status, 415);
+  r = await F.POST(P('/api/foto', Buffer.from('ffd8ffe000104a46', 'hex'), c)); const { url } = await r.json(); const g = await F.GET(new Request(U + url)); assert.equal(g.headers.get('content-type'), 'image/jpeg'); assert.equal((await g.arrayBuffer()).byteLength, 8);
+  assert.equal((await S.POST(P('/api/sesion', { accion: 'cambiar', clave: 'mala', nueva: 'nueva-clave-9' }, c))).status, 401);
+  r = await S.POST(P('/api/sesion', { accion: 'cambiar', clave: 'larga-larga-1', nueva: 'nueva-clave-9' }, c)); assert.equal(r.status, 200);
+  assert.equal((await D.POST(P('/api/datos', { col: 'productos', doc }, c))).status, 401, 'la sesión vieja deja de servir');
+  let u; for (let i = 0; i < 9; i++) u = await S.POST(P('/api/sesion', { accion: 'entrar', clave: 'x' + i })); assert.equal(u.status, 429);
+});

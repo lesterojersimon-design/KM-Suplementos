@@ -6,10 +6,15 @@ const pone = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); retur
 const limpia = o => JSON.parse(JSON.stringify(o));
 const ic = n => `<svg class="ic"><use href="#i-${n}"/></svg>`;
 
+async function pide(url, cuerpo) {
+  const bin = cuerpo instanceof Blob; let r; try { r = await fetch(url, { method: 'POST', headers: { 'Content-Type': bin ? cuerpo.type : 'application/json' }, body: bin ? cuerpo : JSON.stringify(cuerpo) }); } catch (e) { throw new Error('Revisa tu conexión e intenta de nuevo.'); }
+  const d = await r.json().catch(() => ({})); if (!r.ok) { if (r.status === 401 && url !== '/api/sesion') Datos.vencida = true; throw new Error(d.error || 'Intenta de nuevo en un momento.'); } return d;
+}
+
 /* ---------- Datos: base + cambios del panel ---------- */
 const COL = ['productos', 'categorias', 'objetivos', 'ajustes'];
 const Datos = {
-  cambios: Object.fromEntries(COL.map(c => [c, {}])), modo: 'local', db: null, assets: null,
+  cambios: Object.fromEntries(COL.map(c => [c, {}])), modo: 'local', db: null, assets: null, api: false, dentro: true,
   productos: [], categorias: [], objetivos: [], ajustes: AJUSTES_BASE,
   arma() {
     const une = (base, ch) => { const m = new Map(base.map(x => [x.id, x])); Object.values(ch).forEach(x => x && m.set(x.id, { ...(m.get(x.id) || {}), ...x })); return [...m.values()].filter(x => !x.borrado); };
@@ -18,14 +23,28 @@ const Datos = {
     this.todos = this.productos; this.productos = this.todos.filter(p => p.img || this.ajustes.sinFoto); this.todos.forEach(p => { const c = this.cat(p.cat); p._obj = p.obj?.length ? p.obj : c.obj || []; p._i = indice(p, c); });
   },
   cat(id) { return this.categorias.find(c => c.id === id) || { id, nombre: 'Otros', obj: [], beneficios: [], claves: '' }; },
+  /* sitio en Vercel: los cambios viven en /api */
+  async nube() {
+    this.api = true; this.modo = 'nube'; this.dentro = false; const pon = d => COL.forEach(c => this.cambios[c] = d?.[c] || {});
+    pon(lee('km-nube', null)); this.arma(); pinta();
+    await Promise.all([this.trae(), location.hash === '#panel' ? this.sesion() : 0]);
+  },
+  async trae(fresco) {
+    try { const r = await fetch('/api/datos' + (fresco ? '?panel=' + Date.now() : '')); if (!r.ok) throw 0; const d = await r.json(); COL.forEach(c => this.cambios[c] = d[c] || {}); pone('km-nube', this.cambios); this.arma(); pinta(); window.Panel?.refresca(); return true; } catch (e) { return false; }
+  },
+  async sesion() {
+    try { const r = await fetch('/api/sesion', { cache: 'no-store' }); if (!r.ok) throw 0; const s = await r.json(); this.creado = s.creado; this.dentro = s.dentro; this.caido = false; if (s.dentro) await this.trae(1); } catch (e) { this.caido = true; }
+    this.listo = true; window.Panel?.dibuja();
+  },
   async guarda(col, doc) {
     doc = limpia(doc); for (const k in doc) if (k[0] === '_') delete doc[k];
-    if (this.db) await this.db.doc(`${col}/${doc.id}`).set(doc);
+    if (this.db) await this.db.doc(`${col}/${doc.id}`).set(doc); else if (this.api) await pide('/api/datos', { col, doc });
     this.cambios[col] = { ...this.cambios[col], [doc.id]: doc };
-    if (!this.db && !pone('km-cambios', this.cambios)) throw new Error('El navegador no tiene espacio para guardar más fotos.');
+    if (this.api) pone('km-nube', this.cambios); else if (!this.db && !pone('km-cambios', this.cambios)) throw new Error('El navegador no tiene espacio para guardar más fotos.');
     this.arma(); pinta();
   },
   async inicia() {
+    if (!window.claude?.use && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return this.nube();
     const l = lee('km-cambios', null); if (l) COL.forEach(c => this.cambios[c] = l[c] || {}); this.arma(); pinta();
     if (!window.claude?.use) { $('#adm').hidden = false; return; }
     const user = await claude.use('user'), dueno = (await user?.isOwner()) ?? false; $('#adm').hidden = !dueno;
