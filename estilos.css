@@ -36,10 +36,10 @@ button,input,select,textarea{font:inherit;color:inherit}button{background:none;b
 .e-logo>div{position:absolute;inset:0;-webkit-mask:url(img/mark.svg) center/100% no-repeat;mask:url(img/mark.svg) center/100% no-repeat;overflow:hidden}
 .e-logo .braza{background:#3a3a3d;clip-path:inset(100% 0 0 0);transition:clip-path 1.15s cubic-bezier(.5,0,.2,1)}
 .e-logo .braza video{position:absolute;left:-60%;top:-10%;width:220%;max-width:none;height:120%;object-fit:cover;filter:brightness(2) contrast(1.2)}
-.e-logo .luz{background:#fff;opacity:0;transition:opacity .3s}
+.e-logo .luz{clip-path:inset(3px);background:#fff;opacity:0;transition:opacity .3s}
 .e-pal{position:absolute;left:50%;top:calc(100% + 26px);width:92%;transform:translateX(-50%);opacity:0;transition:opacity .4s}
 .e-anillo{position:absolute;width:20vmin;aspect-ratio:1;border-radius:50%;border:2px solid #fff;opacity:0}
-.p1 .fondo video{opacity:.6}.p1 .braza{clip-path:inset(0)}
+.p1 .fondo video{opacity:.6}.p1 .braza{clip-path:inset(3px)}
 .p2 .luz{opacity:1}.p2 .e-pal{opacity:1}.p2 .e-logo{filter:drop-shadow(0 0 34px rgba(255,255,255,.55))}.p2 .e-anillo{animation:onda .9s var(--e)}@keyframes onda{0%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(11)}}
 .p3{pointer-events:none}.p3 .fondo{opacity:0}.p3 .e-pal{opacity:0;transition-duration:.15s}.p3 .e-logo{opacity:0}
 .e-salta{position:absolute;bottom:34px;font-size:15px;color:var(--g)}.p3 .e-salta{opacity:0}
