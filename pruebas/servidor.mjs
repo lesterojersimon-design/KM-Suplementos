@@ -1,6 +1,6 @@
 // Servidor local con la base de datos en memoria:  node pruebas/servidor.mjs
 import './registro.mjs'; import { createServer } from 'node:http'; import { readFile } from 'node:fs/promises'; import { createHash } from 'node:crypto'; import { extname } from 'node:path';
-process.env.ACTIVACION_SHA256 ??= createHash('sha256').update('PRUEBA').digest('hex');
+process.env.PANEL_CORREO ??= 'prueba@km.gt'; process.env.ACTIVACION_SHA256 ??= createHash('sha256').update('PRUEBA').digest('hex');
 const T = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.mp4': 'video/mp4', '.woff2': 'font/woff2', '.jpg': 'image/jpeg' }, raiz = new URL('..', import.meta.url);
 createServer(async (q, r) => {
   const u = new URL(q.url, 'http://' + q.headers.host);

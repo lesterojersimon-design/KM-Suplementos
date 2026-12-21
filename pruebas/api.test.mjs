@@ -1,13 +1,14 @@
 import './registro.mjs'; import test from 'node:test'; import assert from 'node:assert/strict';
-process.env.ACTIVACION_SHA256 = (await import('../api/_lib/sesion.js')).huella('ABCD-1234');
+process.env.PANEL_CORREO = 'Dueno@Correo.com'; process.env.ACTIVACION_SHA256 = (await import('../api/_lib/sesion.js')).huella('ABCD-1234');
 const S = await import('../api/sesion.js'), D = await import('../api/datos.js'), F = await import('../api/foto.js');
 const U = 'https://km.test', P = (r, b, ck, o = U) => new Request(U + r, { method: 'POST', headers: { host: 'km.test', ...(o ? { origin: o } : {}), ...(ck ? { cookie: ck } : {}) }, body: b instanceof Uint8Array ? b : JSON.stringify(b) });
 const ck = r => r.headers.get('set-cookie').split(';')[0], doc = { id: 'venom', nombre: 'Venom', precio: 300 };
 test('clave, sesión y guardado', async () => {
   assert.deepEqual(await (await S.GET(new Request(U + '/api/sesion'))).json(), { creado: false, dentro: false });
   assert.equal((await S.POST(P('/api/sesion', { accion: 'crear', codigo: 'NO', clave: 'larga-larga-1' }))).status, 401);
-  assert.equal((await S.POST(P('/api/sesion', { accion: 'crear', codigo: 'ABCD-1234', clave: 'corta' }))).status, 400);
-  let r = await S.POST(P('/api/sesion', { accion: 'crear', codigo: 'abcd-1234', clave: 'larga-larga-1' })); assert.equal(r.status, 200); const c = ck(r); assert.match(r.headers.get('set-cookie'), /HttpOnly; Secure; SameSite=Strict/);
+  assert.equal((await S.POST(P('/api/sesion', { accion: 'crear', codigo: 'ABCD-1234', correo: 'dueno@correo.com', clave: 'corta' }))).status, 400);
+  assert.equal((await S.POST(P('/api/sesion', { accion: 'crear', codigo: 'ABCD-1234', correo: 'otro@correo.com', clave: 'larga-larga-1' }))).status, 401);
+  let r = await S.POST(P('/api/sesion', { accion: 'crear', codigo: 'abcd-1234', correo: ' dueno@correo.com ', clave: 'larga-larga-1' })); assert.equal(r.status, 200); const c = ck(r); assert.match(r.headers.get('set-cookie'), /HttpOnly; Secure; SameSite=Strict/);
   assert.equal((await S.POST(P('/api/sesion', { accion: 'crear', codigo: 'ABCD-1234', clave: 'otra-otra-12' }))).status, 409);
   assert.equal((await D.POST(P('/api/datos', { col: 'productos', doc }))).status, 401);
   assert.equal((await D.POST(P('/api/datos', { col: 'productos', doc }, c, 'https://malo.test'))).status, 403);
@@ -22,5 +23,7 @@ test('clave, sesión y guardado', async () => {
   assert.equal((await S.POST(P('/api/sesion', { accion: 'cambiar', clave: 'mala', nueva: 'nueva-clave-9' }, c))).status, 401);
   r = await S.POST(P('/api/sesion', { accion: 'cambiar', clave: 'larga-larga-1', nueva: 'nueva-clave-9' }, c)); assert.equal(r.status, 200);
   assert.equal((await D.POST(P('/api/datos', { col: 'productos', doc }, c))).status, 401, 'la sesión vieja deja de servir');
+  assert.equal((await S.POST(P('/api/sesion', { accion: 'entrar', correo: 'otro@correo.com', clave: 'nueva-clave-9' }))).status, 401);
+  assert.equal((await S.POST(P('/api/sesion', { accion: 'entrar', correo: 'DUENO@correo.com', clave: 'nueva-clave-9' }))).status, 200);
   let u; for (let i = 0; i < 9; i++) u = await S.POST(P('/api/sesion', { accion: 'entrar', clave: 'x' + i })); assert.equal(u.status, 429);
 });
