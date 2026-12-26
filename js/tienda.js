@@ -27,13 +27,22 @@ const Datos = {
   async nube() {
     this.api = true; this.modo = 'nube'; this.dentro = false; const pon = d => COL.forEach(c => this.cambios[c] = d?.[c] || {});
     pon(lee('km-nube', null)); this.arma(); pinta();
-    await Promise.all([this.trae(), location.hash === '#panel' ? this.sesion() : 0]);
+    await Promise.all([this.trae(), location.hash === '#panel' ? this.sesion() : 0]); this.vigila();
   },
-  async trae(fresco) {
-    try { const r = await fetch('/api/datos' + (fresco ? '?panel=' + Date.now() : '')); if (!r.ok) throw 0; const d = await r.json(); COL.forEach(c => this.cambios[c] = d[c] || {}); pone('km-nube', this.cambios); this.arma(); pinta(); window.Panel?.refresca(); return true; } catch (e) { return false; }
+  async trae() {
+    try {
+      const r = await fetch('/api/datos', { cache: 'no-cache' }); if (!r.ok) throw 0; const d = await r.json();
+      const nuevo = Object.fromEntries(COL.map(c => [c, d[c] || {}])); if (JSON.stringify(nuevo) === JSON.stringify(this.cambios)) return true;
+      COL.forEach(c => this.cambios[c] = nuevo[c]); pone('km-nube', this.cambios); this.arma(); pinta(); window.Panel?.refresca(); return true;
+    } catch (e) { return false; }
+  },
+  /* páginas abiertas: revisan cambios cada 8 s y al volver a la pestaña */
+  vigila() {
+    const mira = () => !document.hidden && this.trae();
+    setInterval(mira, 8000); document.addEventListener('visibilitychange', mira); addEventListener('focus', mira);
   },
   async sesion() {
-    try { const r = await fetch('/api/sesion', { cache: 'no-store' }); if (!r.ok) throw 0; const s = await r.json(); this.creado = s.creado; this.dentro = s.dentro; this.caido = false; if (s.dentro) await this.trae(1); } catch (e) { this.caido = true; }
+    try { const r = await fetch('/api/sesion', { cache: 'no-store' }); if (!r.ok) throw 0; const s = await r.json(); this.creado = s.creado; this.dentro = s.dentro; this.caido = false; if (s.dentro) await this.trae(); } catch (e) { this.caido = true; }
     this.listo = true; window.Panel?.dibuja();
   },
   async guarda(col, doc) {

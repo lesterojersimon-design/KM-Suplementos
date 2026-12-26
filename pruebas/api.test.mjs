@@ -16,6 +16,7 @@ test('clave, sesión y guardado', async () => {
   assert.equal((await D.POST(P('/api/datos', { col: 'productos', doc }, c))).status, 200);
   await Promise.all([1, 2, 3].map(i => D.POST(P('/api/datos', { col: 'productos', doc: { ...doc, id: 'p' + i } }, c)))).then(L => L.forEach(x => assert.equal(x.status, 200)));
   assert.deepEqual(Object.keys((await (await D.GET(new Request(U + '/api/datos'))).json()).productos).sort(), ['p1', 'p2', 'p3', 'venom']);
+  { const a = await D.GET(new Request(U + '/api/datos')), e = a.headers.get('etag'); assert.ok(e); assert.equal(a.headers.get('vercel-cdn-cache-control'), 'no-store'); assert.equal((await D.GET(new Request(U + '/api/datos', { headers: { 'if-none-match': e } }))).status, 304); }
   for (const m of [{ ...doc, id: '../x' }, { ...doc, precio: -1 }, { ...doc, img: 'https://x/y.png' }, { ...doc, c: 'red;x' }, { id: 'a' }]) assert.equal((await D.POST(P('/api/datos', { col: 'productos', doc: m }, c))).status, 400);
   assert.equal((await D.POST(P('/api/datos', { col: 'acceso', doc }, c))).status, 400);
   r = await F.POST(P('/api/foto', new TextEncoder().encode('<svg onload=1>'), c)); assert.equal(r.status, 415);
