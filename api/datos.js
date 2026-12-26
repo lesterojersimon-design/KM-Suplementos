@@ -8,7 +8,7 @@ export async function GET(req) {
   try {
     const texto = JSON.stringify(await tienda()), etag = '"' + createHash('sha1').update(texto).digest('hex') + '"';
     const h = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-cache', 'Vercel-CDN-Cache-Control': 'no-store', ETag: etag };
-    if (req.headers.get('if-none-match') === etag) return new Response(null, { status: 304, headers: h });
+    if ((req.headers.get('if-none-match') || '').split(',').some(x => x.trim().replace(/^W\//, '') === etag)) return new Response(null, { status: 304, headers: h });
     return new Response(texto, { status: 200, headers: h });
   } catch (e) { console.error('datos', e); return json({ error: 'Base de datos no disponible.' }, 503); }
 }
