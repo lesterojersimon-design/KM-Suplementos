@@ -2,7 +2,7 @@
 import { get, head, put, BlobPreconditionFailedError, BlobNotFoundError } from '@vercel/blob';
 
 export const COLECCIONES = ['productos', 'categorias', 'objetivos', 'ajustes'];
-const TIENDA = 'datos/tienda.json', ACCESO = 'privado/acceso.json';
+const TIENDA = 'datos/tienda.json', ACCESO = 'privado/acceso.json', INTENTOS = 'privado/intentos.json';
 
 // La huella (etag) se pide aparte con head(): la que trae get() puede venir marcada como "débil" (W/)
 // cuando el archivo llega comprimido, y con esa la escritura siempre se rechaza.
@@ -36,6 +36,8 @@ export async function guardaDoc(col, doc) {
 
 export const acceso = () => lee(ACCESO, true);
 export const guardaAcceso = (datos, etag) => escribe(ACCESO, datos, etag);
+export const intentos = () => lee(INTENTOS, true);
+export const guardaIntentos = (datos, etag) => escribe(INTENTOS, datos, etag);
 
 export async function guardaFoto(id, cuerpo, tipo) {
   try { await put(`fotos/${id}`, cuerpo, { access: 'private', contentType: tipo, allowOverwrite: false, cacheControlMaxAge: 31536000 }); }

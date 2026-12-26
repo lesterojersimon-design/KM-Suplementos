@@ -25,6 +25,12 @@ test('clave, sesión y guardado', async () => {
   r = await S.POST(P('/api/sesion', { accion: 'cambiar', clave: 'larga-larga-1', nueva: 'nueva-clave-9' }, c)); assert.equal(r.status, 200);
   assert.equal((await D.POST(P('/api/datos', { col: 'productos', doc }, c))).status, 401, 'la sesión vieja deja de servir');
   assert.equal((await S.POST(P('/api/sesion', { accion: 'entrar', correo: 'otro@correo.com', clave: 'nueva-clave-9' }))).status, 401);
-  assert.equal((await S.POST(P('/api/sesion', { accion: 'entrar', correo: 'DUENO@correo.com', clave: 'nueva-clave-9' }))).status, 200);
-  let u; for (let i = 0; i < 9; i++) u = await S.POST(P('/api/sesion', { accion: 'entrar', clave: 'x' + i })); assert.equal(u.status, 429);
+  r = await S.POST(P('/api/sesion', { accion: 'entrar', correo: 'DUENO@correo.com', clave: 'nueva-clave-9' })); assert.equal(r.status, 200); const c2 = ck(r);
+  assert.equal((await D.POST(P('/api/datos', { col: 'productos', doc }, c2))).status, 200);
+  r = await S.POST(P('/api/sesion', { accion: 'salir' }, c2)); assert.match(r.headers.get('set-cookie'), /Max-Age=0/);
+  assert.equal((await D.POST(P('/api/datos', { col: 'productos', doc }, c2))).status, 401, 'al cerrar sesión, la cookie copiada ya no sirve');
+  const Q = (b, ip) => { const q = P('/api/sesion', b); q.headers.set('x-real-ip', ip); return q; };
+  let u; for (let i = 0; i < 5; i++) u = await S.POST(Q({ accion: 'entrar', correo: 'dueno@correo.com', clave: 'x' + i }, '1.1.1.1')); assert.equal(u.status, 401);
+  assert.equal((await S.POST(Q({ accion: 'entrar', correo: 'dueno@correo.com', clave: 'nueva-clave-9' }, '1.1.1.1'))).status, 429, 'bloqueado aunque ahora ponga la clave buena');
+  assert.equal((await S.POST(Q({ accion: 'entrar', correo: 'dueno@correo.com', clave: 'nueva-clave-9' }, '2.2.2.2'))).status, 200, 'otra conexión sigue entrando');
 });
